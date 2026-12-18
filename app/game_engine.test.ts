@@ -1,172 +1,163 @@
 import { describe, test, expect } from 'vitest';
-import { generateProblem, type Problem } from './game_engine';
+import {
+  DIFFICULTIES,
+  DIFFICULTY_RANGES,
+  generateProblem,
+  normalizeDifficulty,
+  type Operation,
+  type Problem,
+} from './game_engine';
+
+const RUNS = 200; // Problems are random, so sample many of them
+
+const operations: { name: Operation; symbol: string }[] = [
+  { name: 'addition', symbol: '+' },
+  { name: 'subtraction', symbol: '-' },
+  { name: 'multiplication', symbol: '*' },
+  { name: 'division', symbol: '/' },
+];
+
+const parse = (problem: Problem) => {
+  const match = problem.question.match(/^What is (\d+) ([+\-*/]) (\d+)\?$/);
+  if (!match) throw new Error('Could not parse question: ' + problem.question);
+  return { num1: Number(match[1]), symbol: match[2], num2: Number(match[3]) };
+};
+
+const evaluate = (num1: number, symbol: string, num2: number) => {
+  switch (symbol) {
+    case '+': return num1 + num2;
+    case '-': return num1 - num2;
+    case '*': return num1 * num2;
+    case '/': return num1 / num2;
+    default: throw new Error('Unknown symbol ' + symbol);
+  }
+};
+
+const inRange = (n: number, [min, max]: readonly [number, number]) => n >= min && n <= max;
+
+const sample = (difficulty: string, operation: string) =>
+  Array.from({ length: RUNS }, () => generateProblem(difficulty, operation));
 
 describe('GameEngine - generateProblem', () => {
-  // Helper function to validate problem structure
-  const validateProblemStructure = (problem: Problem, expectedOperationSymbol?: string) => {
-    expect(problem).toHaveProperty('question');
-    expect(typeof problem.question).toBe('string');
-    expect(problem.question.startsWith('What is ')).toBe(true);
-    if (expectedOperationSymbol) {
-      expect(problem.question).toContain(` ${expectedOperationSymbol} `);
-    }
-
-    expect(problem).toHaveProperty('options');
-    expect(Array.isArray(problem.options)).toBe(true);
-    expect(problem.options.length).toBe(4);
-    problem.options.forEach(option => expect(typeof option).toBe('string'));
-    const uniqueOptions = new Set(problem.options);
-    expect(uniqueOptions.size).toBe(problem.options.length); // Check for uniqueness
-
-    expect(problem).toHaveProperty('correctAnswer');
-    expect(typeof problem.correctAnswer).toBe('string');
-    expect(problem.options).toContain(problem.correctAnswer);
-  };
-
-  // Helper function to validate number ranges
-  const validateNumberRanges = (question: string, level: string, operation: string) => {
-    const match = question.match(/(\d+)\s*[+\-*/]\s*(\d+)/);
-    if (!match) throw new Error('Could not parse question: ' + question);
-    const num1 = parseInt(match[1], 10);
-    const num2 = parseInt(match[2], 10);
-
-    if (level === '1') {
-      if (operation === 'division') {
-        expect(num1).toBeGreaterThanOrEqual(0);
-        expect(num1).toBeLessThanOrEqual(81); // Max for level 1 division (e.g. 9*9)
-        expect(num2).toBeGreaterThanOrEqual(1); // Divisor by zero handled by engine
-        expect(num2).toBeLessThanOrEqual(9);
-      } else { // Add, Sub, Mul for Level 1
-        expect(num1).toBeGreaterThanOrEqual(0);
-        expect(num1).toBeLessThanOrEqual(9);
-        expect(num2).toBeGreaterThanOrEqual(0);
-        expect(num2).toBeLessThanOrEqual(9);
-        if (operation === 'subtraction') {
-            expect(num1).toBeGreaterThanOrEqual(num2);
-        }
-      }
-    } else if (level === '2') {
-      if (operation === 'division') {
-        // num1 can be 0-99, num2 is 1-9
-        expect(num1).toBeGreaterThanOrEqual(0);
-        expect(num1).toBeLessThanOrEqual(99);
-        expect(num2).toBeGreaterThanOrEqual(1);
-        expect(num2).toBeLessThanOrEqual(9);
-      } else if (operation === 'multiplication') {
-        // Level 2 multiplication uses numbers 0-20
-        expect(num1).toBeGreaterThanOrEqual(0);
-        expect(num1).toBeLessThanOrEqual(20);
-        expect(num2).toBeGreaterThanOrEqual(0);
-        expect(num2).toBeLessThanOrEqual(20);
-      }else { // Add, Sub for Level 2
-        expect(num1).toBeGreaterThanOrEqual(10);
-        expect(num1).toBeLessThanOrEqual(99);
-        expect(num2).toBeGreaterThanOrEqual(10);
-        expect(num2).toBeLessThanOrEqual(99);
-         if (operation === 'subtraction') {
-            expect(num1).toBeGreaterThanOrEqual(num2);
-        }
-      }
-    }
-  };
-
-  const operations: {name: string, symbol: string}[] = [
-      {name: 'addition', symbol: '+'},
-      {name: 'subtraction', symbol: '-'},
-      {name: 'multiplication', symbol: '*'},
-      {name: 'division', symbol: '/'},
-  ];
-  
-  // Add capitalize method to String prototype for cleaner operation name formatting
-  declare global {
-    interface String {
-      capitalize(): string;
-    }
-  }
-  
-  String.prototype.capitalize = function() {
-    return this.charAt(0).toUpperCase() + this.slice(1);
-  };
-
-  ['1', '2'].forEach(level => {
-    describe(`Level ${level}`, () => {
-      operations.forEach(op => {
-        describe(`${op.name.capitalize()}`, () => {
-          let problem: Problem;
-          const runCount = 10; // Run tests multiple times due to randomness
-
-          // Before each specific test, generate a problem for that op and level
-          // Some tests might need to run multiple times to cover randomness, so problem is generated inside `test` for those
-
-          test(`should return a valid problem structure for ${op.name}`, () => {
-            for (let i = 0; i < runCount; i++) {
-                problem = generateProblem(level, op.name);
-                validateProblemStructure(problem, op.symbol);
-            }
-          });
-
-          test(`numbers should be in the correct range for ${op.name}`, () => {
-             for (let i = 0; i < runCount; i++) {
-                problem = generateProblem(level, op.name);
-                validateNumberRanges(problem.question, level, op.name);
-             }
-          });
-
-          test(`correctAnswer should be the actual result for ${op.name}`, () => {
-            for (let i = 0; i < runCount; i++) {
-                problem = generateProblem(level, op.name);
-                const match = problem.question.match(/(\d+)\s*([+\-*/])\s*(\d+)/);
-                if (!match) throw new Error('Could not parse question for calculation test');
-                const num1 = parseInt(match[1], 10);
-                const symbol = match[2];
-                const num2 = parseInt(match[3], 10);
-                let expectedAnswer: number;
-
-                switch (symbol) {
-                    case '+': expectedAnswer = num1 + num2; break;
-                    case '-': expectedAnswer = num1 - num2; break;
-                    case '*': expectedAnswer = num1 * num2; break;
-                    case '/':
-                        if (num2 === 0) { // Should not happen due to engine logic
-                            console.error("Test encountered division by zero in question:", problem.question);
-                            // Skip this specific random case if engine failed to prevent it, error out test
-                            expect(num2).not.toBe(0);
-                            return;
-                        }
-                        expectedAnswer = num1 / num2;
-                        break;
-                    default: throw new Error('Unknown operation symbol in test');
-                }
-                expect(parseFloat(problem.correctAnswer)).toBeCloseTo(expectedAnswer, 5); // Use toBeCloseTo for division, though it should be exact
-                if (op.name === 'division') {
-                    expect(Number.isInteger(parseFloat(problem.correctAnswer))).toBe(true); // Expect whole number for division
-                }
-            }
-          });
-
-          if (op.name === 'division') {
-            test('divisor (num2) should not be zero for division', () => {
-              for (let i = 0; i < runCount; i++) {
-                  problem = generateProblem(level, op.name);
-                  const match = problem.question.match(/(\d+)\s*\/\s*(\d+)/);
-                  if (!match) throw new Error('Could not parse division question');
-                  const num2 = parseInt(match[2], 10);
-                  expect(num2).not.toBe(0);
+  for (const difficulty of DIFFICULTIES) {
+    describe(`${difficulty}`, () => {
+      for (const op of operations) {
+        describe(op.name, () => {
+          test('returns 4 unique, non-negative whole-number options including the answer', () => {
+            for (const problem of sample(difficulty, op.name)) {
+              expect(parse(problem).symbol).toBe(op.symbol);
+              expect(problem.options).toHaveLength(4);
+              expect(new Set(problem.options).size).toBe(4);
+              expect(problem.options).toContain(problem.correctAnswer);
+              for (const option of problem.options) {
+                expect(Number.isInteger(Number(option))).toBe(true);
+                expect(Number(option)).toBeGreaterThanOrEqual(0);
               }
-            });
-          }
+            }
+          });
+
+          test('correctAnswer is the actual whole-number result', () => {
+            for (const problem of sample(difficulty, op.name)) {
+              const { num1, symbol, num2 } = parse(problem);
+              const expected = evaluate(num1, symbol, num2);
+              expect(Number.isInteger(expected)).toBe(true);
+              expect(expected).toBeGreaterThanOrEqual(0);
+              expect(problem.correctAnswer).toBe(String(expected));
+            }
+          });
+
+          test('operands follow the difficulty ranges', () => {
+            const { a, b } = DIFFICULTY_RANGES[op.name][difficulty];
+            for (const problem of sample(difficulty, op.name)) {
+              const { num1, num2 } = parse(problem);
+              switch (op.name) {
+                case 'addition':
+                  expect(inRange(num1, a) && inRange(num2, b)).toBe(true);
+                  break;
+                case 'subtraction':
+                  expect(inRange(num1, a) && inRange(num2, b)).toBe(true);
+                  expect(num2).toBeLessThanOrEqual(num1);
+                  break;
+                case 'multiplication':
+                  // Factor order is shuffled
+                  expect(
+                    (inRange(num1, a) && inRange(num2, b)) || (inRange(num1, b) && inRange(num2, a))
+                  ).toBe(true);
+                  break;
+                case 'division':
+                  // num2 is the divisor, the quotient is the answer
+                  expect(inRange(num2, a)).toBe(true);
+                  expect(num2).not.toBe(0);
+                  expect(inRange(Number(problem.correctAnswer), b)).toBe(true);
+                  break;
+              }
+            }
+          });
         });
-      });
+      }
     });
+  }
+
+  test('each level is harder than the one before it', () => {
+    const maxAnswer = (difficulty: string, operation: string) =>
+      Math.max(...sample(difficulty, operation).map((p) => Number(p.correctAnswer)));
+
+    for (const op of operations) {
+      const ranges = DIFFICULTY_RANGES[op.name];
+      expect(ranges.medium.a[1] * ranges.medium.b[1]).toBeGreaterThan(ranges.easy.a[1] * ranges.easy.b[1]);
+      expect(ranges.hard.a[1] * ranges.hard.b[1]).toBeGreaterThan(ranges.medium.a[1] * ranges.medium.b[1]);
+    }
+    expect(maxAnswer('hard', 'addition')).toBeGreaterThan(maxAnswer('medium', 'addition'));
+    expect(maxAnswer('hard', 'multiplication')).toBeGreaterThan(maxAnswer('medium', 'multiplication'));
+  });
+
+  test('easy problems never use zero as an operand', () => {
+    for (const op of operations) {
+      for (const problem of sample('easy', op.name)) {
+        const { num1, num2 } = parse(problem);
+        expect(num1).toBeGreaterThan(0);
+        expect(num2).toBeGreaterThan(0);
+      }
+    }
+  });
+
+  test('wrong answers in hard multiplication include near-miss mistakes', () => {
+    // Distractors are drawn from common mistakes, so they stay close to the answer
+    for (const problem of sample('hard', 'multiplication')) {
+      const { num1, num2 } = parse(problem);
+      const answer = Number(problem.correctAnswer);
+      const maxGap = Math.max(num1, num2, 10);
+      for (const option of problem.options) {
+        expect(Math.abs(Number(option) - answer)).toBeLessThanOrEqual(maxGap);
+      }
+    }
+  });
+
+  test('unknown difficulty falls back to medium', () => {
+    const { a, b } = DIFFICULTY_RANGES.addition.medium;
+    for (const problem of sample('impossible', 'addition')) {
+      const { num1, num2 } = parse(problem);
+      expect(inRange(num1, a) && inRange(num2, b)).toBe(true);
+    }
   });
 
   test('should throw error for invalid operation type', () => {
-    expect(() => generateProblem('1', 'modulo')).toThrow("Invalid operation type: modulo. Choose 'addition', 'subtraction', 'multiplication', or 'division'.");
+    expect(() => generateProblem('easy', 'modulo')).toThrow(
+      "Invalid operation type: modulo. Choose 'addition', 'subtraction', 'multiplication', or 'division'."
+    );
   });
+});
 
-  // Current implementation doesn't explicitly validate level parameter
-  // This test is commented out as a reminder that level validation could be added
-  // test('should throw error for invalid level', () => {
-  //   expect(() => generateProblem('3', 'addition')).toThrow("Invalid level");
-  // });
+describe('normalizeDifficulty', () => {
+  test.each([
+    ['easy', 'easy'],
+    ['MEDIUM', 'medium'],
+    ['hard', 'hard'],
+    ['', 'medium'],
+    [null, 'medium'],
+    [undefined, 'medium'],
+    ['expert', 'medium'],
+  ])('%s -> %s', (input, expected) => {
+    expect(normalizeDifficulty(input)).toBe(expected);
+  });
 });

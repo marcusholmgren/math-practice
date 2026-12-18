@@ -11,9 +11,4 @@ export default {
   ssr: false,
   // Use BASE_URL from .env file or default to root (/)
   basename: env.BASE_URL || "/",
-  future: {
-    // Enable v7 APIs for Router Data
-    v7_relativeSplatPath: true,
-    v7_normalizeFormMethod: true,
-  },
 } satisfies Config;
