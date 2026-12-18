@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from "react";
 import type { Route } from "./+types/quiz";
 import { useNavigate } from "react-router";
-import { generateProblem, type Problem } from "../game_engine";
+import { generateProblem, normalizeDifficulty, type Difficulty, type Problem } from "../game_engine";
 
 export interface QuizLoaderArgs extends Route.LoaderArgs {
   // Route.LoaderArgs already includes params: { mode: string }
@@ -12,10 +12,8 @@ export async function clientLoader({ params, request }: QuizLoaderArgs) {
   const operationType = params.mode || "addition";
 
   const url = new URL(request.url);
-  const difficulty = url.searchParams.get("difficulty") || "medium"; // Default to 'medium'
-
-  // Validate difficulty if necessary, e.g., ensure it's one of 'easy', 'medium', 'hard'
-  // For now, we'll assume it's valid or default.
+  // Unknown or missing values fall back to the default difficulty
+  const difficulty = normalizeDifficulty(url.searchParams.get("difficulty"));
 
   const problem = generateProblem(difficulty, operationType);
   return { problem, difficulty, operationType };
@@ -24,7 +22,7 @@ export async function clientLoader({ params, request }: QuizLoaderArgs) {
 export interface QuizComponentProps extends Route.ComponentProps {
   loaderData: {
     problem: Problem;
-    difficulty: string;
+    difficulty: Difficulty;
     operationType: string;
   };
 }
