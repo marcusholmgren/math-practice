@@ -77,21 +77,12 @@ describe('GameEngine - generateProblem', () => {
       {name: 'division', symbol: '/'},
   ];
   
-  // Add capitalize method to String prototype for cleaner operation name formatting
-  declare global {
-    interface String {
-      capitalize(): string;
-    }
-  }
-  
-  String.prototype.capitalize = function() {
-    return this.charAt(0).toUpperCase() + this.slice(1);
-  };
+  const capitalize = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
   ['1', '2'].forEach(level => {
     describe(`Level ${level}`, () => {
       operations.forEach(op => {
-        describe(`${op.name.capitalize()}`, () => {
+        describe(`${capitalize(op.name)}`, () => {
           let problem: Problem;
           const runCount = 10; // Run tests multiple times due to randomness
 
